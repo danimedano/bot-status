@@ -274,9 +274,13 @@ function posPct(v){return v.ps&&v.ps.length?posPctOf(v.ps[0]):null}
 function posCard(p,usd){
   const now=p.solNow??p.sol_now??p.sol_in,pct=posPctOf(p);
   const pos=Math.max(0,Math.min(100,((pct??0)+10)/60*100));
+  const trig=p.lock_trigger_pct??25,floor=p.lock_floor_pct??10;
+  const lockOn=p.lock_active||(p.peak_pct!=null&&p.peak_pct>=trig);
+  const lockTxt=lockOn?("candado activo: vende si baja a +"+floor+"%"):("candado: se activa al alcanzar +"+trig+"%");
   return '<div class="op-pos"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:#fff;font-size:15px">'+esc(p.symbol)+'</b><span class="'+(pct>=0?"pos":"neg")+'" style="font-size:20px;font-weight:700">'+sgn(pct,1)+'%</span></div>'
   +'<div class="bar"><b style="left:0;width:'+(10/60*100)+'%;background:#ff4d5e33"></b><b style="left:'+(10/60*100)+'%;right:0;background:#19f08a1f"></b><i style="left:calc('+pos+'% - 1px)"></i></div>'
-  +'<div style="display:flex;justify-content:space-between;color:var(--dim);font-size:9px"><span>stop −10%</span><span>0</span><span>trailing +50%</span></div>'
+  +'<div style="display:flex;justify-content:space-between;color:var(--dim);font-size:9px"><span>stop −10%</span><span>0</span><span>candado +'+floor+'%</span><span>trailing +50%</span></div>'
+  +'<div style="margin-top:4px;color:'+(lockOn?"#7ee0ff":"var(--dim)")+';font-size:10px">'+esc(p.lock_label||lockTxt)+'</div>'
   +'<div class="kv" style="margin-top:6px"><span>Entrada</span><span>'+fmt(p.sol_in,5)+' SOL</span><span>Ahora</span><span>'+fmt(now,5)+' SOL</span><span>P&L</span><span class="'+(pct>=0?"pos":"neg")+'">'+sgn(now-p.sol_in,5)+' SOL'+(usd?' · '+sgn((now-p.sol_in)*usd)+' $':'')+'</span><span>Máximo</span><span>'+sgn(p.peak_pct,1)+'%</span><span>Abierta</span><span>'+esc(hms(p.opened_ts*1000))+'</span><span>Gráfico</span><span>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">DexScreener</a>':'—')+'</span></div></div>';
 }
 function renderPos(v){
