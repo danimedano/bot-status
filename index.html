@@ -69,6 +69,24 @@ td{padding:3px 4px;border-bottom:1px dashed #14203460;white-space:nowrap}td.r,th
 @media(max-width:700px){.grid>*{grid-column:span 12!important}.big{font-size:44px}#cv-eq{height:200px}#cv-px{height:130px}#agrid{display:grid}h1 small{display:none}.sp{display:none}header{gap:6px}
  .w-wallet{order:0}.w-pnl{order:1}.w-orb{order:2}.w-side{order:3}.w-con{order:4}.w-eq{order:5}.w-cand{order:6}.w-price{order:7}.w-tape{order:8}.w-trades{order:9}
  .con{height:190px}.agent{grid-template-columns:12px 90px minmax(0,1fr)}}
+.navtabs{display:flex;gap:0;margin-bottom:6px;border:1px solid var(--bd);background:#07101c;position:sticky;top:0;z-index:6}
+.navtabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:inherit;font-size:11px;letter-spacing:.16em;font-weight:700;padding:8px 12px;cursor:pointer}
+.navtabs button.on{color:var(--c);border-bottom-color:var(--c);background:#3fd0ff14}
+#tab-ops{display:none}
+.sums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.sum{border:1px solid var(--bd);background:#0a0f1a;padding:8px 10px;min-width:0}
+.sum .k{font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;margin-bottom:4px}
+.sum .v{font-size:16px;font-weight:700;color:#fff;word-break:break-word}
+.op{border:1px solid var(--bd);background:linear-gradient(180deg,#0d1422,#0a0f1a);padding:10px 12px;margin-bottom:8px}
+.op.abierta{border-color:#3fd0ff66;box-shadow:inset 3px 0 #3fd0ff}
+.op-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:8px}
+.op-h .tok{font-size:16px;font-weight:700;color:#fff}
+.tag{font-size:10px;letter-spacing:.1em;font-weight:700;border:1px solid;padding:1px 6px;margin-left:6px}
+.tag.on{color:var(--c);border-color:var(--c)}.tag.off{color:var(--dim);border-color:var(--bd)}
+.op-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px}
+.op-grid .k{color:var(--dim);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.op-grid .v{color:var(--tx);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:700px){.sums{grid-template-columns:repeat(2,minmax(0,1fr))}.op-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <header>
  <div class="logo">GB</div><h1>GROK BOT // SOL<small>memecoins · Solana · dinero real</small></h1>
@@ -87,6 +105,11 @@ td{padding:3px 4px;border-bottom:1px dashed #14203460;white-space:nowrap}td.r,th
  <span class="tk">UPTIME BOT <b id="tk-up">—</b></span>
  <span class="tk">OPS <b id="tk-ops">—</b></span>
 </div>
+<nav class="navtabs" aria-label="Vistas del panel">
+ <button type="button" class="on" id="btn-live" onclick="setTab('live')">EN VIVO</button>
+ <button type="button" id="btn-ops" onclick="setTab('ops')">OPERACIONES</button>
+</nav>
+<div id="tab-live">
 <div class="grid">
  <section class="panel w-wallet"><h2><span>Cartera · valor total</span><em id="w-sol-live">on-chain</em></h2>
   <div class="big" id="w-usd">$—</div>
@@ -111,6 +134,14 @@ td{padding:3px 4px;border-bottom:1px dashed #14203460;white-space:nowrap}td.r,th
  <section class="panel w-con"><h2><span>Actividad de agentes</span><em>↻ = repetición real</em></h2><div class="scroll con" id="con"></div></section>
  <section class="panel w-tape"><h2><span>Cinta de ejecución</span><em>log del bot</em></h2><div class="scroll tape con" id="tape"></div></section>
  <section class="panel w-trades"><h2><span>Operaciones</span><em id="tr-sub">—</em></h2><div class="scroll con"><table><thead><tr><th>Hora</th><th>Token</th><th>Lado</th><th class="r">SOL</th><th class="r">P&amp;L</th><th>Tx</th></tr></thead><tbody id="trades"></tbody></table></div></section>
+</div>
+</div>
+<div id="tab-ops">
+ <section class="panel">
+  <h2><span>Registro de operaciones</span><em>dinero real · más reciente primero</em></h2>
+  <div class="sums" id="op-sums"></div>
+  <div id="op-list"></div>
+ </section>
 </div>
 <div class="foot">Solo lectura · saldo, precio y posición en directo (RPC, Jupiter, CoinGecko) cada 10 s · estado, votos y operaciones publicados cada ~20 s (<span id="via">—</span>)<br>
 Cartera pública <a id="wl" href="#" target="_blank" rel="noopener">—</a> · no es asesoramiento financiero · se puede perder todo el dinero invertido</div>
@@ -142,7 +173,8 @@ async function liveTick(){
   for(const u of RPCS){try{const r=await jf(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getBalance",params:[WALLET]})});const j=await r.json();if(j.result){live.wallet=j.result.value/1e9;ok=true;break}}catch(e){}}
   try{const r=await jf("https://lite-api.jup.ag/price/v3?ids="+SOLM);const j=await r.json();const u=+j[SOLM].usdPrice;if(u>0)live.usd=u}catch(e){
     try{const r=await jf("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd,eur");const j=await r.json();live.usd=j.solana.usd;live.eurusd=j.solana.eur/j.solana.usd}catch(e2){}}
-  if(bot&&bot.position){const p=bot.position;try{const r=await jf("https://lite-api.jup.ag/swap/v1/quote?inputMint="+p.mint+"&outputMint="+SOLM+"&amount="+Math.floor(p.token_amount)+"&slippageBps=800&restrictIntermediateTokens=true");const j=await r.json();if(j.outAmount)live.posSol=+j.outAmount/1e9}catch(e){}}else live.posSol=null;
+  const map={};for(const p of posList(bot)){try{const r=await jf("https://lite-api.jup.ag/swap/v1/quote?inputMint="+p.mint+"&outputMint="+SOLM+"&amount="+Math.floor(p.token_amount)+"&slippageBps=800&restrictIntermediateTokens=true");const j=await r.json();if(j.outAmount)map[p.mint]=+j.outAmount/1e9}catch(e){}}
+  live.posMap=map;live.posSol=Object.values(map)[0]??null;
   live.ok=ok;live.t=Date.now();
   const v=view();if(v.pnl!=null){liveHist.push([serverNow()*1000,v.pnl]);if(liveHist.length>3000)liveHist.shift()}
   render();
@@ -185,13 +217,20 @@ async function botTick(){
   }finally{fetching=false}
   render();
 }
+function posList(b){
+  if(!b)return[];
+  const p=(b.positions!=null&&(Array.isArray(b.positions)?b.positions.length:1))?b.positions:b.position;
+  if(!p)return[];
+  return Array.isArray(p)?p:[p];
+}
 function view(){
-  const b=bot||{},p=b.position;
+  const b=bot||{},ps0=posList(b),map=live.posMap||{};
   const usd=live.usd??b.sol_usd,eu=live.eurusd??b.eur_per_usd;
   const wallet=live.wallet??b.wallet_sol;
-  let posSol=null;if(p)posSol=live.posSol??p.sol_now??p.sol_in;
-  const eq=wallet==null?null:wallet+(p?posSol+RENT:0);
-  return{b,p,usd,eu,wallet,posSol,eq,pnl:eq==null?null:eq-INIT};
+  const ps=ps0.map(p=>({...p,solNow:map[p.mint]??p.sol_now??p.sol_in}));
+  const posSol=ps.reduce((s,p)=>s+(p.solNow||0),0);
+  const eq=wallet==null?null:wallet+posSol+RENT*ps.length;
+  return{b,ps,p:ps[0]||null,usd,eu,wallet,posSol,eq,pnl:eq==null?null:eq-INIT};
 }
 function badges(){
   const el=$("b-live"),bb=$("b-bot");let st="conn";
@@ -217,7 +256,7 @@ function render(){
   $("c-upd").textContent=bot?("estado "+hms(bot.generated_ts*1000)+" · saldo "+(live.t?hms(live.t):"—")):"";
   if(v.eq!=null&&v.usd){
     $("w-usd").textContent="$"+fmt(v.eq*v.usd);$("w-sol").textContent=fmt(v.eq,5);$("w-eur").textContent=v.eu?"€"+fmt(v.eq*v.usd*v.eu):"€—";
-    $("w-free").textContent=fmt(v.wallet,5);$("w-posv").textContent=v.p?fmt(v.posSol,5)+" SOL":"ninguna";
+    $("w-free").textContent=fmt(v.wallet,5);$("w-posv").textContent=v.ps&&v.ps.length?(v.ps.length>1?v.ps.map(p=>fmt(p.solNow,5)).join(" + ")+" SOL":fmt(v.posSol,5)+" SOL"):"ninguna";
     const neg=v.pnl<0;
     $("p-usd").textContent=sgn(v.pnl*v.usd)+" $";$("p-usd").className="big"+(neg?" neg":"");
     $("p-pct").textContent=sgn(v.pnl/INIT*100)+" %";$("p-pct").className=neg?"neg":"pos";
@@ -228,41 +267,47 @@ function render(){
   if(v.usd){$("px-now").textContent="$"+fmt(v.usd,2)+(v.eu?" · €"+fmt(v.usd*v.eu,2):"")}
   $("wl").textContent=WALLET.slice(0,6)+"…"+WALLET.slice(-6);$("wl").href="https://solscan.io/account/"+WALLET;
   $("via").textContent=via||"—";
-  renderPos(v);drawEq(v);tickers(v);
+  renderPos(v);drawEq(v);tickers(v);renderOps(v);
 }
-function posPct(v){const p=v.p;if(!p)return null;return v.posSol!=null?100*(v.posSol/p.sol_in-1):p.pct}
-function renderPos(v){
-  const p=v.p,el=$("pos");
-  if(!bot)return;
-  if(!p){el.innerHTML='<div class="empty">Sin posición abierta. El bot espera un candidato con ≥10/12 y sin veto.</div>';$("ps-sub").textContent="—";return}
-  const pct=posPct(v);
-  const mins=Math.round((serverNow()-p.opened_ts)/60);
-  const pos=Math.max(0,Math.min(100,(pct+10)/60*100));
-  $("ps-sub").textContent=mins+" min";
-  el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:#fff;font-size:15px">'+esc(p.symbol)+'</b><span class="'+(pct>=0?"pos":"neg")+'" style="font-size:20px;font-weight:700">'+sgn(pct,1)+'%</span></div>'
+function posPctOf(p){if(!p)return null;const s=p.solNow??p.sol_now;return s!=null&&p.sol_in?100*(s/p.sol_in-1):p.pct}
+function posPct(v){return v.ps&&v.ps.length?posPctOf(v.ps[0]):null}
+function posCard(p,usd){
+  const now=p.solNow??p.sol_now??p.sol_in,pct=posPctOf(p);
+  const pos=Math.max(0,Math.min(100,((pct??0)+10)/60*100));
+  return '<div class="op-pos"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:#fff;font-size:15px">'+esc(p.symbol)+'</b><span class="'+(pct>=0?"pos":"neg")+'" style="font-size:20px;font-weight:700">'+sgn(pct,1)+'%</span></div>'
   +'<div class="bar"><b style="left:0;width:'+(10/60*100)+'%;background:#ff4d5e33"></b><b style="left:'+(10/60*100)+'%;right:0;background:#19f08a1f"></b><i style="left:calc('+pos+'% - 1px)"></i></div>'
   +'<div style="display:flex;justify-content:space-between;color:var(--dim);font-size:9px"><span>stop −10%</span><span>0</span><span>trailing +50%</span></div>'
-  +'<div class="kv" style="margin-top:6px"><span>Entrada</span><span>'+fmt(p.sol_in,5)+' SOL</span><span>Ahora</span><span>'+fmt(v.posSol,5)+' SOL</span><span>P&L</span><span class="'+(pct>=0?"pos":"neg")+'">'+sgn(v.posSol-p.sol_in,5)+' SOL'+(v.usd?' · '+sgn((v.posSol-p.sol_in)*v.usd)+' $':'')+'</span><span>Máximo</span><span>'+sgn(p.peak_pct,1)+'%</span><span>Abierta</span><span>'+esc(hms(p.opened_ts*1000))+'</span><span>Gráfico</span><span>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">DexScreener</a>':'—')+'</span></div>';
+  +'<div class="kv" style="margin-top:6px"><span>Entrada</span><span>'+fmt(p.sol_in,5)+' SOL</span><span>Ahora</span><span>'+fmt(now,5)+' SOL</span><span>P&L</span><span class="'+(pct>=0?"pos":"neg")+'">'+sgn(now-p.sol_in,5)+' SOL'+(usd?' · '+sgn((now-p.sol_in)*usd)+' $':'')+'</span><span>Máximo</span><span>'+sgn(p.peak_pct,1)+'%</span><span>Abierta</span><span>'+esc(hms(p.opened_ts*1000))+'</span><span>Gráfico</span><span>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">DexScreener</a>':'—')+'</span></div></div>';
+}
+function renderPos(v){
+  const el=$("pos"),ps=v.ps||[];
+  if(!bot)return;
+  if(!ps.length){el.innerHTML='<div class="empty">Sin posición abierta. El bot espera un candidato con ≥10/12 y sin veto.</div>';$("ps-sub").textContent="—";return}
+  $("ps-sub").textContent=ps.length>1?ps.length+" abiertas":Math.round((serverNow()-ps[0].opened_ts)/60)+" min";
+  el.innerHTML=ps.map(p=>posCard(p,v.usd)).join('<div style="height:10px"></div>');
 }
 /* ---------- marcadores en vivo ---------- */
 let lastTk={pct:null,scans:null};
 function flash(el,cls){el.classList.remove("flash-up","flash-dn");void el.offsetWidth;el.classList.add(cls)}
 function tickers(v){
   if(!bot)return;
-  const e=$("tk-pos"),pct=posPct(v);
-  if(pct==null){e.textContent="ninguna";e.className=""}
-  else{e.textContent=v.p.symbol+" "+sgn(pct,2)+"%";e.className=pct>=0?"pos":"neg";if(lastTk.pct!=null&&Math.abs(pct-lastTk.pct)>=0.005)flash(e,pct>lastTk.pct?"flash-up":"flash-dn");lastTk.pct=pct}
+  const e=$("tk-pos"),ps=v.ps||[],pct=posPct(v);
+  if(!ps.length){e.textContent="ninguna";e.className=""}
+  else{e.textContent=ps.map(p=>p.symbol+" "+sgn(posPctOf(p),2)+"%").join(" · ");e.className=pct>=0?"pos":"neg";if(lastTk.pct!=null&&Math.abs((pct??0)-lastTk.pct)>=0.005)flash(e,pct>lastTk.pct?"flash-up":"flash-dn");lastTk.pct=pct}
+
   const ts=$("tk-scans");ts.textContent=bot.scans??"—";if(lastTk.scans!=null&&bot.scans>lastTk.scans)flash(ts,"flash-up");lastTk.scans=bot.scans;
   const sn=serverNow(),st=(bot.scan_ts||[]).map(t=>Date.parse(t)/1000);
   let nx="—";
   if(st.length){const d=[];for(let i=1;i<st.length;i++)d.push(st[i]-st[i-1]);d.sort((a,b)=>a-b);const med=d.length?d[Math.floor(d.length/2)]:200;const left=st[st.length-1]+med-sn;nx=left>0?"≈ "+mmss(left):"escaneando…"}
   $("tk-next").textContent=nx;
   const pp=bot.feed.filter(x=>x.k==="pos");
-  if(bot.position&&pp.length){const last=Date.parse(pp[pp.length-1].t)/1000;const left=20-((sn-last)%20+20)%20;$("tk-chk").textContent=mmss(left)}else $("tk-chk").textContent="—";
+  if((v.ps||[]).length&&pp.length){const last=Date.parse(pp[pp.length-1].t)/1000;const left=20-((sn-last)%20+20)%20;$("tk-chk").textContent=mmss(left)}else $("tk-chk").textContent="—";
   const up=bot.uptime_s==null?null:bot.uptime_s+(sn-bot.generated_ts);
   $("tk-up").textContent=up==null?"—":Math.floor(up/3600)+"h "+String(Math.floor(up%3600/60)).padStart(2,"0")+"m "+String(Math.floor(up%60)).padStart(2,"0")+"s";
-  $("tk-ops").textContent=bot.trades.length;
+  const oc=(bot.ops||[]).length,oa=(bot.ops||[]).filter(o=>o.open).length;
+  $("tk-ops").textContent=oc?(oc+(oa?" · "+oa+" abierta"+(oa>1?"s":""):"")):(bot.trades||[]).length;
 }
+
 /* ---------- candidatos, agentes, cinta, operaciones ---------- */
 function curCycle(){const c=bot&&bot.cycles;return c&&c.length?c[c.length-1]:null}
 function cycleCands(){const cy=curCycle();return cy?cy.cands.filter(c=>c.checks):[]}
@@ -432,6 +477,70 @@ function frame(ts){
     x.fillStyle="#08101dcc";x.fillRect(lx,ly,tw,14);x.strokeStyle=n.col+"aa";x.lineWidth=1;x.strokeRect(lx+.5,ly+.5,tw-1,13);x.fillStyle=n.col;x.fillText(lab,lx+tw/2,ly+10.5)});
   x.textAlign="left";
 }
+/* ---------- pestaña OPERACIONES ---------- */
+let tab="live";
+function setTab(name){
+  tab=name==="ops"?"ops":"live";
+  $("tab-live").style.display=tab==="live"?"":"none";
+  $("tab-ops").style.display=tab==="ops"?"":"none";
+  $("btn-live").classList.toggle("on",tab==="live");
+  $("btn-ops").classList.toggle("on",tab==="ops");
+  if(tab==="ops"){if(location.hash!=="#operaciones")location.hash="operaciones"}
+  else if(location.hash==="#operaciones")history.replaceState(null,"",location.pathname+location.search);
+  if(tab==="live")requestAnimationFrame(()=>{drawPx();drawEq(view())});
+  if(tab==="ops")renderOps(view());
+}
+function when(iso){if(!iso)return "—";const d=new Date(iso);return d.toLocaleDateString("es-ES",{timeZone:CAN,day:"2-digit",month:"2-digit"})+" "+hms(iso)}
+function holdStr(sec){sec=Math.max(0,Math.round(sec||0));if(sec<60)return sec+" s";if(sec<3600)return Math.floor(sec/60)+" min";return Math.floor(sec/3600)+" h "+String(Math.floor(sec%3600/60)).padStart(2,"0")+" min"}
+function txLink(sig,label){return sig?'<a href="https://solscan.io/tx/'+esc(sig)+'" target="_blank" rel="noopener">'+esc(label||sig.slice(0,8)+"…")+'</a>':"—"}
+function enrichOp(o,v){
+  if(!o||!o.open)return o;
+  const liveS=(live.posMap||{})[o.mint];
+  const out=liveS!=null?liveS:o.out_sol,px=v.usd||0,eu=v.eu||0,pnl=out-o.in_sol;
+  const opened=o.open_at?Date.parse(o.open_at)/1000:serverNow();
+  return Object.assign({},o,{out_sol:out,out_usd:out*px,out_eur:out*px*eu,pnl_sol:pnl,pnl_usd:pnl*px,pnl_eur:pnl*px*eu,pnl_pct:o.in_sol?100*(out/o.in_sol-1):0,hold_s:Math.max(0,Math.round(serverNow()-opened))});
+}
+function opsList(v){
+  if(bot&&Array.isArray(bot.ops))return bot.ops.map(o=>enrichOp(o,v));
+  return[];
+}
+function renderOps(v){
+  const box=$("op-list"),sums=$("op-sums");if(!box)return;
+  if(!bot){sums.innerHTML="";box.innerHTML='<div class="empty">Cargando operaciones…</div>';return}
+  const ops=opsList(v),closed=ops.filter(o=>!o.open),open=ops.filter(o=>o.open);
+  const n=closed.length,wins=closed.filter(o=>o.pnl_sol>0).length;
+  const totS=closed.reduce((s,o)=>s+o.pnl_sol,0),totU=closed.reduce((s,o)=>s+o.pnl_usd,0),totE=closed.reduce((s,o)=>s+o.pnl_eur,0);
+  const best=closed.reduce((a,o)=>!a||o.pnl_sol>a.pnl_sol?o:a,null);
+  const worst=closed.reduce((a,o)=>!a||o.pnl_sol<a.pnl_sol?o:a,null);
+  const cell=(k,val,cls)=>'<div class="sum"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+val+'</div></div>';
+  sums.innerHTML=cell("Operaciones",(n+open.length)+(open.length?" · "+open.length+" abierta"+(open.length>1?"s":""):""))
+    +cell("Aciertos",n?(wins+" / "+n+" ("+fmt(100*wins/n,0)+" %)"):"—")
+    +cell("P&L total",n?sgn(totS,5)+" SOL":"—",n?(totS>=0?"pos":"neg"):"")
+    +cell("P&L $ / €",n?sgn(totU)+" $ · "+sgn(totE)+" €":"—",n?(totU>=0?"pos":"neg"):"")
+    +cell("Mejor / peor",n?esc(best.token)+" "+sgn(best.pnl_pct,1)+"% · "+esc(worst.token)+" "+sgn(worst.pnl_pct,1)+"%":"—");
+  let body="";
+  if(!ops.length) body='<div class="empty">Todavía no hay operaciones. Cuando el bot compre, aparecerán aquí.</div>';
+  else {
+    if(!n) body='<div class="empty">Todavía no hay operaciones cerradas. La posición abierta se lista debajo, con su valor en vivo.</div>';
+    body+=ops.map(o=>{
+      const cls=o.pnl_sol>=0?"pos":"neg";
+      return '<article class="op'+(o.open?" abierta":"")+'"><div class="op-h"><div><a class="tok" href="'+esc(o.url||("https://dexscreener.com/solana/"+o.mint))+'" target="_blank" rel="noopener">'+esc(o.token)+'</a>'
+        +(o.open?'<span class="tag on">ABIERTA</span>':'<span class="tag off">CERRADA</span>')
+        +(o.votes!=null?'<span class="tag off">'+esc(String(o.votes))+'/12</span>':'')+'</div><div class="'+cls+'" style="font-size:18px;font-weight:700">'+sgn(o.pnl_pct,1)+'%</div></div><div class="op-grid">'
+        +'<div><div class="k">Apertura</div><div class="v">'+esc(when(o.open_at))+'</div></div>'
+        +'<div><div class="k">Cierre</div><div class="v">'+(o.open?"en curso":esc(when(o.close_at)))+'</div></div>'
+        +'<div><div class="k">Duración</div><div class="v">'+esc(holdStr(o.hold_s))+'</div></div>'
+        +'<div><div class="k">Motivo de salida</div><div class="v">'+(o.open?"—":esc(o.reason||"—"))+'</div></div>'
+        +'<div><div class="k">Entrada</div><div class="v">'+fmt(o.in_sol,5)+' SOL · $'+fmt(o.in_usd)+' · €'+fmt(o.in_eur)+'</div></div>'
+        +'<div><div class="k">'+(o.open?"Ahora (en vivo)":"Salida")+'</div><div class="v">'+fmt(o.out_sol,5)+' SOL · $'+fmt(o.out_usd)+' · €'+fmt(o.out_eur)+'</div></div>'
+        +'<div><div class="k">P&L</div><div class="v '+cls+'">'+sgn(o.pnl_sol,5)+' SOL · '+sgn(o.pnl_usd)+' $ · '+sgn(o.pnl_eur)+' €</div></div>'
+        +'<div><div class="k">Transacciones</div><div class="v">compra '+txLink(o.tx_in,'Solscan')+(o.tx_out?' · venta '+txLink(o.tx_out,'Solscan'):"")+'</div></div>'
+        +'</div></article>';
+    }).join("");
+  }
+  box.innerHTML=body;
+}
+
 /* ---------- arranque ---------- */
 function clock(){const n=Date.now();$("c-utc").textContent=tz(n,"UTC");$("c-can").textContent=tz(n,CAN);badges();tickers(view());if(bot)renderPos(view())}
 setInterval(clock,1000);clock();
@@ -443,4 +552,8 @@ setInterval(replayStep,560);setInterval(conLoop,45);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){botTick();liveTick()}});
 addEventListener("resize",()=>{drawPx();render()});
 requestAnimationFrame(frame);
+$("tk-ops").closest(".tk").style.cursor="pointer";
+$("tk-ops").closest(".tk").onclick=()=>setTab("ops");
+addEventListener("hashchange",()=>setTab(location.hash==="#operaciones"?"ops":"live"));
+if(location.hash==="#operaciones")setTab("ops");
 </script></body></html>
