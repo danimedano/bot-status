@@ -262,7 +262,7 @@ function frame(ts){
   x.fillStyle="#04060b";x.font="700 "+Math.round(S*.17)+"px ui-monospace,monospace";x.textAlign="center";x.fillText(sel?sel.score+"/12":"—",c0[0],c0[1]+S*.06);
   nodes.forEach(n=>{const q0=n.q[0],q1=n.q[1],f=n.q[3];x.shadowColor=n.col;x.shadowBlur=12;x.fillStyle=n.col;x.beginPath();x.arc(q0,q1,4.5*f+1.5,0,7);x.fill();x.shadowBlur=0;
     if(VETOS.has(n.g[0])){x.strokeStyle=n.col;x.lineWidth=1;x.beginPath();x.arc(q0,q1,8*f+2,0,7);x.stroke()}
-    x.font="600 "+(w<500?9:10)+"px ui-monospace,monospace";const lab=n.g[1],tw=x.measureText(lab).width+10,lx=Math.min(w-tw-2,Math.max(2,q0-tw/2)),ly=q1+(q1<cy?-24:12);
+    x.font="600 "+(w<500?9:10)+"px ui-monospace,monospace";const lab=n.g[1],tw=x.measureText(lab).width+10,lx=Math.min(w-tw-2,Math.max(2,q0-tw/2)),ly=Math.max(14,Math.min(h-17,q1+(q1<cy?-24:12)));
     x.fillStyle="#08101dcc";x.fillRect(lx,ly,tw,14);x.strokeStyle=n.col+"aa";x.lineWidth=1;x.strokeRect(lx+.5,ly+.5,tw-1,13);x.fillStyle=n.col;x.fillText(lab,lx+tw/2,ly+10.5)});
   x.textAlign="left";
   requestAnimationFrame(frame);
