@@ -249,7 +249,7 @@ const orb=$("orb");const P=[];
 for(let i=0;i<1500;i++)P.push([Math.random()*6.2832,Math.random()*6.2832,.3+Math.random()*.12,Math.random()]);
 function frame(ts){
   const [x,w,h]=fit(orb);x.clearRect(0,0,w,h);
-  const cx=w/2,cy=h/2+8,S=Math.min(w*.3,h*.36),a=ts/9000,tilt=.72;
+  const cx=w/2,cy=h/2+2,S=Math.min(w*.28,h*.27),a=ts/9000,tilt=.72;
   const ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(tilt),st=Math.sin(tilt);
   const proj=(X,Y,Z)=>{const x1=X*ca-Z*sa,z1=X*sa+Z*ca;const y2=Y*ct-z1*st,z2=Y*st+z1*ct;const f=3.2/(3.2+z2);return[cx+x1*S*f,cy+y2*S*f,z2,f]};
   const sel=selCand(),ok={};if(sel)sel.checks.forEach(c=>ok[c.n]=c.ok);
