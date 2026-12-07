@@ -98,7 +98,7 @@ td{padding:3px 4px;border-bottom:1px dashed #14203460;white-space:nowrap}td.r,th
  <span class="clk" id="c-upd">actualizado —</span>
 </header>
 <div class="ticker">
- <span class="tk">POSICIÓN <b id="tk-pos">—</b></span>
+ <span class="tk">POSICIONES <b id="tk-pos">—</b></span>
  <span class="tk">ESCANEOS <b id="tk-scans">—</b></span>
  <span class="tk">PRÓX. ESCANEO <b id="tk-next">—</b></span>
  <span class="tk">PRÓX. CHEQUEO <b id="tk-chk">—</b></span>
@@ -127,7 +127,7 @@ td{padding:3px 4px;border-bottom:1px dashed #14203460;white-space:nowrap}td.r,th
  <section class="panel w-cand"><h2><span>Candidatos · último escaneo</span><em id="cd-sub">—</em></h2><div class="scroll" id="cands" style="max-height:400px"></div></section>
  <section class="panel w-orb"><div class="orbh"><span>12 agentes · <b id="orb-name">—</b></span><span id="orb-sc">—</span></div><canvas id="orb"></canvas><div id="agrid"></div></section>
  <section class="panel w-side">
-   <h2><span>Posición abierta</span><em id="ps-sub">—</em></h2><div id="pos"></div>
+   <h2><span>Posiciones abiertas</span><em id="ps-sub">—</em></h2><div id="pos"></div>
    <h2 style="margin-top:12px"><span>Votos de los agentes</span><em id="ag-sub">—</em></h2><div id="agents"></div>
  </section>
 
@@ -283,7 +283,7 @@ function renderPos(v){
   const el=$("pos"),ps=v.ps||[];
   if(!bot)return;
   if(!ps.length){el.innerHTML='<div class="empty">Sin posición abierta. El bot espera un candidato con ≥10/12 y sin veto.</div>';$("ps-sub").textContent="—";return}
-  $("ps-sub").textContent=ps.length>1?ps.length+" abiertas":Math.round((serverNow()-ps[0].opened_ts)/60)+" min";
+  const max=v.b.max_open_positions||2;$("ps-sub").textContent=ps.length+"/"+max+(ps.length===1?" · "+Math.round((serverNow()-ps[0].opened_ts)/60)+" min":"");
   el.innerHTML=ps.map(p=>posCard(p,v.usd)).join('<div style="height:10px"></div>');
 }
 /* ---------- marcadores en vivo ---------- */
