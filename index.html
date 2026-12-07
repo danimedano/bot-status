@@ -482,7 +482,7 @@ let tab="live";
 function setTab(name){
   tab=name==="ops"?"ops":"live";
   $("tab-live").style.display=tab==="live"?"":"none";
-  $("tab-ops").style.display=tab==="ops"?"":"none";
+  $("tab-ops").style.display=tab==="ops"?"block":"none";
   $("btn-live").classList.toggle("on",tab==="live");
   $("btn-ops").classList.toggle("on",tab==="ops");
   if(tab==="ops"){if(location.hash!=="#operaciones")location.hash="operaciones"}
