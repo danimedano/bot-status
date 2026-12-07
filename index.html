@@ -510,14 +510,25 @@ function renderOps(v){
   const ops=opsList(v),closed=ops.filter(o=>!o.open),open=ops.filter(o=>o.open);
   const n=closed.length,wins=closed.filter(o=>o.pnl_sol>0).length;
   const totS=closed.reduce((s,o)=>s+o.pnl_sol,0),totU=closed.reduce((s,o)=>s+o.pnl_usd,0),totE=closed.reduce((s,o)=>s+o.pnl_eur,0);
-  const best=closed.reduce((a,o)=>!a||o.pnl_sol>a.pnl_sol?o:a,null);
-  const worst=closed.reduce((a,o)=>!a||o.pnl_sol<a.pnl_sol?o:a,null);
+  const uS=open.reduce((s,o)=>s+o.pnl_sol,0),uU=open.reduce((s,o)=>s+o.pnl_usd,0),uE=open.reduce((s,o)=>s+o.pnl_eur,0);
+  const hasR=n>0,hasU=open.length>0;
+  const best=(hasR?closed:ops).reduce((a,o)=>!a||o.pnl_sol>a.pnl_sol?o:a,null);
+  const worst=(hasR?closed:ops).reduce((a,o)=>!a||o.pnl_sol<a.pnl_sol?o:a,null);
   const cell=(k,val,cls)=>'<div class="sum"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+val+'</div></div>';
+  const line=(lab,sol)=>'<div style="font-size:11px;letter-spacing:.04em;color:var(--dim);font-weight:600;text-transform:uppercase">'+lab+'</div>'+sgn(sol,5)+" SOL";
+  const fiat=(lab,usd,eur)=>'<div style="font-size:11px;letter-spacing:.04em;color:var(--dim);font-weight:600;text-transform:uppercase">'+lab+'</div>'+sgn(usd)+" $ · "+sgn(eur)+" €";
+  let pnlSol="—",pnlFiat="—",pnlCls="";
+  if(hasR&&hasU){pnlSol=line("realizado",totS)+line("no realizado",uS);pnlFiat=fiat("realizado",totU,totE)+fiat("no realizado",uU,uE);pnlCls=(totS+uS)>=0?"pos":"neg"}
+  else if(hasR){pnlSol=sgn(totS,5)+" SOL";pnlFiat=sgn(totU)+" $ · "+sgn(totE)+" €";pnlCls=totS>=0?"pos":"neg"}
+  else if(hasU){pnlSol=sgn(uS,5)+" SOL";pnlFiat=sgn(uU)+" $ · "+sgn(uE)+" €";pnlCls=uS>=0?"pos":"neg"}
+  const mk=o=>esc(o.token)+" "+sgn(o.pnl_pct,1)+"%"+(o.open?" · abierta":"");
+  let bw="—";
+  if(best&&worst) bw=best===worst||(best.mint===worst.mint&&best.open_at===worst.open_at)?mk(best):mk(best)+" · "+mk(worst);
   sums.innerHTML=cell("Operaciones",(n+open.length)+(open.length?" · "+open.length+" abierta"+(open.length>1?"s":""):""))
     +cell("Aciertos",n?(wins+" / "+n+" ("+fmt(100*wins/n,0)+" %)"):"—")
-    +cell("P&L total",n?sgn(totS,5)+" SOL":"—",n?(totS>=0?"pos":"neg"):"")
-    +cell("P&L $ / €",n?sgn(totU)+" $ · "+sgn(totE)+" €":"—",n?(totU>=0?"pos":"neg"):"")
-    +cell("Mejor / peor",n?esc(best.token)+" "+sgn(best.pnl_pct,1)+"% · "+esc(worst.token)+" "+sgn(worst.pnl_pct,1)+"%":"—");
+    +cell(hasR&&hasU?"P&L total":hasU?"P&L no realizado":hasR?"P&L realizado":"P&L total",pnlSol,pnlCls)
+    +cell(hasR&&hasU?"P&L $ / €":hasU?"P&L no realizado $ / €":hasR?"P&L realizado $ / €":"P&L $ / €",pnlFiat,pnlCls)
+    +cell("Mejor / peor",bw);
   let body="";
   if(!ops.length) body='<div class="empty">Todavía no hay operaciones. Cuando el bot compre, aparecerán aquí.</div>';
   else {
