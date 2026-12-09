@@ -161,7 +161,12 @@ const RAWD="https://raw.githubusercontent.com/danimedano/bot-status/data/";
 const API="https://api.github.com/repos/danimedano/bot-status/contents/status.json?ref=data";
 const RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
 const AG=[["smart_money","SMART$","Smart money"],["dev_check","DEV","Revisión dev"],["rug_filter","RUG","Anti-rug"],["x_sentiment","X","Sentimiento X"],["volume_flow","VOL","Flujo volumen"],["liq_hunter","LIQ","Liquidez"],["tg_scanner","TG","Telegram"],["migration","MIGR","Migración"],["size_calc","SIZE","Tamaño"],["sniper","ENTRY","Entrada"],["exit_manager","EXIT","Salida"],["risk_gate","RISK","Puerta riesgo"]];
-const VETOS=new Set(["dev_check","rug_filter","liq_hunter","risk_gate"]);
+const VETOS=new Set(["dev_check","rug_filter","liq_hunter","risk_gate","sniper"]);
+/* Regla de entrada (aprobada por Daniel 9-dic): vetos incl. sniper; 10/12, u 11/12 si falla volume_flow. */
+function ruleBase(){return (bot&&bot.entry_rule&&bot.entry_rule.approvals_needed)||10}
+function ruleVF(){return (bot&&bot.entry_rule&&bot.entry_rule.volume_flow_fail_min_votes)||11}
+function needOf(c){if(c&&c.need)return c.need;const k=c&&(c.checks||[]).find(q=>q.n==="volume_flow");return (k&&!k.ok)?ruleVF():ruleBase()}
+function eligible(c){return !c.veto.length&&c.score>=needOf(c)}
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n==null||isNaN(n)?"—":n.toLocaleString("es-ES",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(n,d=2)=>n==null||isNaN(n)?"—":(n>=0?"+":"−")+fmt(Math.abs(n),d);
@@ -309,7 +314,7 @@ function renderPos(v){
   const el=$("pos"),ps=v.ps||[];
   if(!bot)return;
   const max=v.b.max_open_positions||12;
-  if(!ps.length){el.innerHTML='<div class="empty">Sin posición abierta (0/'+max+'). El bot espera candidatos con ≥10/12 y sin veto.</div>';$("ps-sub").textContent="0/"+max;return}
+  if(!ps.length){el.innerHTML='<div class="empty">Sin posición abierta (0/'+max+'). El bot espera candidatos con ≥'+ruleBase()+'/12 (≥'+ruleVF()+'/12 si falla volume_flow) y sin veto (incl. sniper).</div>';$("ps-sub").textContent="0/"+max;return}
   $("ps-sub").textContent=ps.length+"/"+max+(ps.length===1?" · "+Math.round((serverNow()-ps[0].opened_ts)/60)+" min":"");
   if(ps.length<=2){el.innerHTML=ps.map(p=>posCard(p,v.usd)).join('<div style="height:10px"></div>');return}
   const tot=ps.reduce((s,p)=>s+((p.solNow??p.sol_now??p.sol_in)-p.sol_in),0),inv=ps.reduce((s,p)=>s+p.sol_in,0),up=v.usd?tot*v.usd:null;
@@ -351,7 +356,7 @@ function renderCands(){
   el.innerHTML=cy.cands.map(c=>{
     const segs=Array.from({length:12},(_,i)=>'<i class="'+(i<c.score?"on":"")+'"></i>').join("");
     const vt=c.veto.length?c.veto.map(x=>'<span class="chip">'+esc(x.replace("_check","").replace("_filter","").replace("_hunter","").replace("_gate",""))+'</span>').join(""):"";
-    return '<div class="cand" data-m="'+esc(c.mint)+'"><span class="s">'+esc(c.symbol)+'</span><div><div class="seg'+(c.veto.length?" v":"")+'">'+segs+'</div></div><span class="sc '+(c.score>=10&&!c.veto.length?"pos":c.veto.length?"warn":"")+'">'+c.score+'/12'+vt+'</span></div>'}).join("");
+    return '<div class="cand" data-m="'+esc(c.mint)+'"><span class="s">'+esc(c.symbol)+'</span><div><div class="seg'+(c.veto.length?" v":"")+'">'+segs+'</div></div><span class="sc '+(eligible(c)?"pos":c.veto.length?"warn":"")+'">'+c.score+'/12'+(needOf(c)>ruleBase()?'<span class="chip">exige '+needOf(c)+'/12</span>':"")+vt+'</span></div>'}).join("");
   el.querySelectorAll(".cand").forEach(d=>d.onclick=()=>{pinned=pinned===d.dataset.m?null:d.dataset.m;rp.ai=-1;rp.wait=0;if(pinned)rp.cand=null;markSel()});
   markSel();
 }
@@ -420,8 +425,8 @@ function replayStep(){
   if(rp.ai===-1){rp.cand=c;nodes.fill(null);okCount=0;shock();renderAgents(c,-1);markSel();$("orb-sc").textContent="votando…"}
   rp.ai++;
   if(rp.ai>=12){
-    const vt=c.veto.length;const verdict=vt?"VETO "+c.veto.join(","):(c.score>=10?"elegible ≥10/12":"no alcanza 10/12");
-    conAdd([["t",hms(cy.ts)+" "],["rp","↻ "],["ag",c.symbol+" "],[vt?"no":(c.score>=10?"ok":"rp"),c.score+"/12 → "+verdict]]);
+    const vt=c.veto.length,nd=needOf(c);const verdict=vt?"VETO "+c.veto.join(","):(c.score>=nd?"elegible ≥"+nd+"/12":"no alcanza "+nd+"/12"+(nd>ruleBase()?" (volume_flow falla)":""));
+    conAdd([["t",hms(cy.ts)+" "],["rp","↻ "],["ag",c.symbol+" "],[vt?"no":(c.score>=nd?"ok":"rp"),c.score+"/12 → "+verdict]]);
     $("orb-sc").textContent=c.score+"/12"+(vt?" · VETO":"");renderAgents(c,12);activeIdx=-1;
     rp.ai=-1;rp.ci++;rp.wait=2;return;
   }
