@@ -291,6 +291,7 @@ function posCard(p,usd){
   +'<div class="bar"><b style="left:0;width:'+(10/60*100)+'%;background:#ff4d5e33"></b><b style="left:'+(10/60*100)+'%;right:0;background:#19f08a1f"></b><i style="left:calc('+pos+'% - 1px)"></i></div>'
   +'<div style="display:flex;justify-content:space-between;color:var(--dim);font-size:9px"><span>stop −10%</span><span>0</span><span>candado +'+floor+'%</span><span>trailing +50%</span></div>'
   +'<div style="margin-top:4px;color:'+(lockOn?"#7ee0ff":"var(--dim)")+';font-size:10px">'+esc(p.lock_label||lockTxt)+'</div>'
+  +(p.stuck?'<div style="margin-top:4px;color:#ff4d5e;font-size:10px;font-weight:700">⚠ VENTA ATASCADA ('+(p.sell_fail||0)+' intentos): '+esc(p.stuck_reason||p.sell_last_error||"")+'</div>':(p.sell_fail?'<div style="margin-top:4px;color:#ffb020;font-size:10px">venta fallida '+p.sell_fail+'×: '+esc(p.sell_last_error||"")+' (reintento con backoff)</div>':''))
   +'<div class="kv" style="margin-top:6px"><span>Entrada</span><span>'+fmt(p.sol_in,5)+' SOL</span><span>Ahora</span><span>'+fmt(now,5)+' SOL</span><span>P&L</span><span class="'+(pct>=0?"pos":"neg")+'">'+sgn(now-p.sol_in,5)+' SOL'+(usd?' · '+sgn((now-p.sol_in)*usd)+' $':'')+'</span><span>Máximo</span><span>'+sgn(p.peak_pct,1)+'%</span><span>Abierta</span><span>'+esc(hms(p.opened_ts*1000))+'</span><span>Gráfico</span><span>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">DexScreener</a>':'—')+'</span></div></div>';
 }
 function posRow(p,usd){
@@ -302,7 +303,7 @@ function posRow(p,usd){
   const age=Math.max(0,Math.round((serverNow()-p.opened_ts)/60));
   return '<div class="pl"><div class="l1"><b>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener" style="color:#fff">'+esc(p.symbol)+'</a>':esc(p.symbol))+'</b><span class="'+cls+'">'+sgn(pct,1)+'%</span></div>'
    +'<div class="mb"><b style="left:0;width:'+(10/60*100)+'%;background:#ff4d5e33"></b><b style="left:'+(10/60*100)+'%;right:0;background:#19f08a1f"></b><i style="left:calc('+pos+'% - 1px)"></i></div>'
-   +'<div class="l2"><span class="'+cls+'">'+sgn(now-p.sol_in,5)+' SOL'+(usd?' · '+sgn((now-p.sol_in)*usd)+' $':'')+'</span><span class="'+(lockOn?"lk":"")+'">'+lk+'</span><span>pico '+sgn(p.peak_pct,1)+'% · '+age+' min</span></div></div>';
+   +'<div class="l2"><span class="'+cls+'">'+sgn(now-p.sol_in,5)+' SOL'+(usd?' · '+sgn((now-p.sol_in)*usd)+' $':'')+'</span><span class="'+(lockOn?"lk":"")+'">'+lk+'</span><span>pico '+sgn(p.peak_pct,1)+'% · '+age+' min</span></div>'+(p.stuck?'<div style="margin-top:2px;color:#ff4d5e;font-size:10px;font-weight:700">⚠ VENTA ATASCADA ('+(p.sell_fail||0)+' intentos): '+esc(p.stuck_reason||p.sell_last_error||"")+'</div>':(p.sell_fail?'<div style="margin-top:2px;color:#ffb020;font-size:10px">venta fallida '+p.sell_fail+'×: '+esc(p.sell_last_error||"")+' (reintento con backoff)</div>':''))+'</div>';
 }
 function renderPos(v){
   const el=$("pos"),ps=v.ps||[];
@@ -566,7 +567,7 @@ function renderOps(v){
     body+=ops.map(o=>{
       const cls=o.pnl_sol>=0?"pos":"neg";
       return '<article class="op'+(o.open?" abierta":"")+'"><div class="op-h"><div><a class="tok" href="'+esc(o.url||("https://dexscreener.com/solana/"+o.mint))+'" target="_blank" rel="noopener">'+esc(o.token)+'</a>'
-        +(o.open?'<span class="tag on">ABIERTA</span>':'<span class="tag off">CERRADA</span>')
+        +(o.open?'<span class="tag on">ABIERTA</span>':'<span class="tag off">CERRADA</span>')+(o.open&&o.stuck?'<span class="tag" style="background:#ff4d5e;color:#fff">ATASCADA</span>':'')
         +(o.votes!=null?'<span class="tag off">'+esc(String(o.votes))+'/12</span>':'')+'</div><div class="'+cls+'" style="font-size:18px;font-weight:700">'+sgn(o.pnl_pct,1)+'%</div></div><div class="op-grid">'
         +'<div><div class="k">Apertura</div><div class="v">'+esc(when(o.open_at))+'</div></div>'
         +'<div><div class="k">Cierre</div><div class="v">'+(o.open?"en curso":esc(when(o.close_at)))+'</div></div>'
